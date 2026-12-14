@@ -144,6 +144,13 @@ long long elapsed(chrono::steady_clock::time_point start) {
     return chrono::duration_cast<chrono::microseconds>(end - start).count();
 }
 
+// NEW: turn the list of chosen items into text, for example "0 2 5"
+string listItems(vector<int> items) {
+    string s;
+    for (int i : items) s += to_string(i) + " ";
+    return s;
+}
+
 // ---------- Main: all sizes, 5 problems each, 3 runs per problem ----------
 int main() {
     int sizes[] = {10, 20, 30, 50, 75, 100, 150, 250, 400, 650, 1000, 1600, 2500, 4000, 10000};
@@ -153,6 +160,9 @@ int main() {
 
     ofstream sum("summary_soheib.csv");         // one line per size (ready for Excel)
     sum << "n,BFS_avg_us,TopDown_avg_us,BFS_status,TopDown_status" << endl;
+
+    ofstream sol("solutions_soheib.csv");       // NEW: the chosen items
+    sol << "instance,algorithm,value,items" << endl;
 
     for (int sz : sizes) {
         string tag = to_string(sz);
@@ -205,6 +215,7 @@ int main() {
                     bfsValue = r;
                     bfsSum += avg; bfsCount++;
                     if (!isValid(r, maskToItems(mask))) cout << "   PROBLEM: BFS solution is not valid" << endl;
+                    sol << "n" << tag << "_P" << k << ",BFS," << r << "," << listItems(maskToItems(mask)) << endl;  // NEW
                 }
             }
 
@@ -229,6 +240,7 @@ int main() {
 
                 if (!isValid(r, topDownItems())) cout << "   PROBLEM: Top-Down solution is not valid" << endl;
                 if (bfsValue != -1 && bfsValue != r) cout << "   PROBLEM: BFS and Top-Down give different values" << endl;
+                sol << "n" << tag << "_P" << k << ",TopDown," << r << "," << listItems(topDownItems()) << endl;  // NEW
                 memo.clear();
                 memo.shrink_to_fit();
             }
