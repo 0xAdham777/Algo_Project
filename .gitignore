@@ -1,0 +1,5 @@
+# Ignore all data files and subfolders
+data/*
+
+# But keep the README.md visible on GitHub
+!data/README.md
