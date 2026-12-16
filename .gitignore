@@ -1,5 +1,44 @@
-# Ignore all data files and subfolders
-data/*
+# IDE and editor files
+.idea/
+.vscode/
 
-# But keep the README.md visible on GitHub
-!data/README.md
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# C/C++ build output
+build/
+cmake-build-*/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.out
+/0_1Knapsack/BFS/knapsack
+/0_1Knapsack/DP/dp
+/FractionalKnapsack/mainFract
+
+# Generated benchmark outputs
+/0_1Knapsack/BFS/results_bfs.csv
+/0_1Knapsack/BFS/solutions_bfs.csv
+/0_1Knapsack/BFS/summary_bfs.csv
+/0_1Knapsack/BFS/execution_time_table.csv
+/0_1Knapsack/DP/results_dp.csv
+/0_1Knapsack/DP/solutions_dp.csv
+/0_1Knapsack/DP/summary_dp.csv
+/0_1Knapsack/DP/execution_time_table.csv
+/FractionalKnapsack/results/
+/FractionalKnapsack/solutions/
+
+# Local data files (keep the data directory README)
+/data/*
+!/data/README.md
+
+# OS metadata
+.DS_Store
+Thumbs.db
