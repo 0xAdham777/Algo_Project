@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 #include <queue>
-#include <algorithm>
 #include <chrono>
+#include <stdexcept>
 using namespace std;
 
 const int REPS = 3;     // each problem is run 3 times, we keep the average
@@ -18,8 +18,12 @@ void loadProblem(string instFile, string itemsFile, int k) {
     string line, id, family, nStr, rep, capStr;
 
     ifstream f1(instFile);
+    if (!f1) throw runtime_error("Cannot open instances file: " + instFile);
     getline(f1, line);                          // skip the titles
-    for (int r = 0; r < k; r++) getline(f1, line);
+    for (int r = 0; r < k; r++) {
+        if (!getline(f1, line))
+            throw runtime_error("Instance " + to_string(k) + " not found in " + instFile);
+    }
     stringstream ss(line);
     getline(ss, id, ',');
     getline(ss, family, ',');
@@ -31,6 +35,7 @@ void loadProblem(string instFile, string itemsFile, int k) {
 
     v.clear(); w.clear();
     ifstream f2(itemsFile);
+    if (!f2) throw runtime_error("Cannot open items file: " + itemsFile);
     getline(f2, line);                          // skip the titles
     while (getline(f2, line)) {
         stringstream s2(line);
@@ -96,34 +101,6 @@ int bfs(unsigned long long &bestMask) {
     return best;
 }
 
-// ---------- Top-Down DP: recursion + memo (the notebook) ----------
-vector<vector<int>> memo;       // memo[i][c] = -1 means "not computed yet"
-
-int topDown(int i, int c) {
-    if (i == 0 || c == 0) return 0;               // base cases
-    if (memo[i][c] != -1) return memo[i][c];      // already in the notebook
-
-    int res = topDown(i - 1, c);                  // option 1: skip item i
-    if (w[i - 1] <= c)                            // option 2: take item i
-        res = max(res, v[i - 1] + topDown(i - 1, c - w[i - 1]));
-
-    return memo[i][c] = res;                      // write it, then return it
-}
-
-// Find which items were taken (go backwards in the notebook)
-vector<int> topDownItems() {
-    vector<int> items;
-    int c = W;
-    for (int i = n; i >= 1; i--) {
-        if (topDown(i, c) != topDown(i - 1, c)) { // value changes => item i taken
-            items.push_back(i - 1);
-            c -= w[i - 1];
-        }
-    }
-    reverse(items.begin(), items.end());
-    return items;
-}
-
 // ---------- Helpers ----------
 vector<int> maskToItems(unsigned long long mask) {
     vector<int> items;
@@ -151,15 +128,30 @@ string listItems(vector<int> items) {
     return s;
 }
 
-// ---------- Main: all sizes, 5 problems each, 3 runs per problem ----------
+// ---------- Main: BFS benchmark, 5 problems each, 3 runs per problem ----------
 int main() {
     int sizes[] = {10, 20, 30, 50, 75, 100, 150, 250, 400, 650, 1000, 1600, 2500, 4000, 10000};
+
+    const string dataRoots[] = {"data/", "../data/", "../../data/"};
+    string dataRoot;
+    for (const string &root : dataRoots) {
+        ifstream probe(root + "knapsack_n0010/instances_n0010.csv");
+        if (probe) {
+            dataRoot = root;
+            break;
+        }
+    }
+    if (dataRoot.empty()) {
+        cerr << "Cannot locate data directory. Run from the repository root or "
+                "0_1Knapsack/BFS_DPTopDown." << endl;
+        return 1;
+    }
 
     ofstream out("results_soheib.csv");         // one line per problem (average of 3 runs)
     out << "instance,n,W,algorithm,value,avg_time_us,runs" << endl;
 
     ofstream sum("summary_soheib.csv");         // one line per size (ready for Excel)
-    sum << "n,BFS_avg_us,TopDown_avg_us,BFS_status,TopDown_status" << endl;
+    sum << "n,BFS_avg_us,BFS_status" << endl;
 
     ofstream sol("solutions_soheib.csv");       // NEW: the chosen items
     sol << "instance,algorithm,value,items" << endl;
@@ -167,18 +159,18 @@ int main() {
     for (int sz : sizes) {
         string tag = to_string(sz);
         while (tag.size() < 4) tag = "0" + tag;
-        string instFile = "instances_n" + tag + ".csv";
-        string itemFile = "items_n" + tag + ".csv";
+        string dataDir = dataRoot + "knapsack_n" + tag + "/";
+        string instFile = dataDir + "instances_n" + tag + ".csv";
+        string itemFile = dataDir + "items_n" + tag + ".csv";
 
-        long long bfsSum = 0, tdSum = 0;        // sum of the averages (for the size average)
-        int bfsCount = 0, tdCount = 0;          // how many problems finished
-        string bfsFail = "", tdFail = "";       // why a problem did not finish
+        long long bfsSum = 0;                  // sum of the averages (for the size average)
+        int bfsCount = 0;                      // how many problems finished
+        string bfsFail = "";                   // why a problem did not finish
 
         for (int k = 1; k <= 5; k++) {
             loadProblem(instFile, itemFile, k);
             string pre = "n" + tag + "_P" + to_string(k) + "," +
                          to_string(n) + "," + to_string(W) + ",";
-            int bfsValue = -1;                      // -1 = BFS did not finish
 
             // ----- BFS (3 runs) -----
             if (n > 60) {                           // the mask has only 64 bits
@@ -212,48 +204,19 @@ int main() {
                 } else {
                     long long avg = total / REPS;
                     out << pre << "BFS," << r << "," << avg << "," << REPS << endl;
-                    bfsValue = r;
                     bfsSum += avg; bfsCount++;
                     if (!isValid(r, maskToItems(mask))) cout << "   PROBLEM: BFS solution is not valid" << endl;
                     sol << "n" << tag << "_P" << k << ",BFS," << r << "," << listItems(maskToItems(mask)) << endl;  // NEW
                 }
-            }
-
-            // ----- Top-Down DP (3 runs) -----
-            bool tooBig = (long long)(n + 1) * (W + 1) * 4 > 500000000LL;   // 500 MB
-            if (tooBig) {
-                out << pre << "TopDown,memory_limit,-,0" << endl;
-                cout << "   TopDown memory_limit" << endl;
-                tdFail = "memory_limit";
-            } else {
-                long long total = 0;
-                int r = 0;
-                for (int rep = 0; rep < REPS; rep++) {
-                    auto t = chrono::steady_clock::now();
-                    memo.assign(n + 1, vector<int>(W + 1, -1));   // fresh notebook each run
-                    r = topDown(n, W);
-                    total += elapsed(t);
-                }
-                long long avg = total / REPS;
-                out << pre << "TopDown," << r << "," << avg << "," << REPS << endl;
-                tdSum += avg; tdCount++;
-
-                if (!isValid(r, topDownItems())) cout << "   PROBLEM: Top-Down solution is not valid" << endl;
-                if (bfsValue != -1 && bfsValue != r) cout << "   PROBLEM: BFS and Top-Down give different values" << endl;
-                sol << "n" << tag << "_P" << k << ",TopDown," << r << "," << listItems(topDownItems()) << endl;  // NEW
-                memo.clear();
-                memo.shrink_to_fit();
             }
             out.flush();
         }
 
         // ----- one summary line for this size -----
         string bfsStatus = (bfsCount == 5) ? "ok" : (bfsCount == 0 ? bfsFail : "partial");
-        string tdStatus  = (tdCount == 5)  ? "ok" : (tdCount == 0  ? tdFail  : "partial");
         sum << sz << ","
             << (bfsCount > 0 ? to_string(bfsSum / bfsCount) : string("")) << ","
-            << (tdCount > 0 ? to_string(tdSum / tdCount) : string("")) << ","
-            << bfsStatus << "," << tdStatus << endl;
+            << bfsStatus << endl;
         sum.flush();
     }
     cout << "Done. Open summary_soheib.csv" << endl;
