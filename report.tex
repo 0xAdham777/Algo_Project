@@ -1,0 +1,901 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm,headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[scale=0.96]{tgheros}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array,longtable}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{url}
+
+\graphicspath{{figures/}}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!45!black,
+  citecolor=blue!45!black,
+  urlcolor=blue!45!black,
+  pdftitle={Knapsack Problem: Implementation and Experimental Performance Analysis},
+  pdfauthor={SOFT.ENG-ING3 project group}
+}
+\setlist{nosep,leftmargin=1.5em}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small,labelfont=bf}
+\lstdefinestyle{pseudocode}{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!25},
+  numbers=left,
+  numberstyle=\tiny\color{black!55},
+  xleftmargin=1.8em,
+  framexleftmargin=1.5em,
+  aboveskip=0.5em,
+  belowskip=0.6em
+}
+\lstset{style=pseudocode}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{AAC}
+\fancyhead[R]{Knapsack Problem}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\input{data/dataset_table.tex}
+\input{data/exhaustive_table.tex}
+\input{data/dp_table.tex}
+\input{data/fractional_time_table.tex}
+\input{data/fractional_value_table.tex}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{0.2cm}
+{\Large\bfseries \usefont{T1}{put}{b}{n}USTHB\par}
+\vspace{0.25cm}
+{\large \usefont{T1}{lmr}{b}{n}Faculty of Computer Science\par}
+\vspace{0.15cm}
+{\large \usefont{T1}{lmr}{b}{n}SOFT.ENG-ING3\par}
+\vspace{1.5cm}
+\rule{\textwidth}{1.2pt}\par
+\vspace{0.65cm}
+\resizebox{\textwidth}{3.5cm}{\usefont{T1}{ppl}{b}{n}KNAPSACK}\par
+\vspace{0.4cm}
+\resizebox{\textwidth}{3.5cm}{\usefont{T1}{ppl}{b}{n}PROBLEM}\par
+\vspace{0.65cm}
+\rule{\textwidth}{1.2pt}\par
+\vspace{0.2cm}
+{\Large \textbf{Report}\par}
+\vspace{1.5cm}
+
+\vfill
+
+\par\vfill
+{\raggedright\usefont{T1}{lmr}{b}{n}\large 2026--2027\par}
+\end{titlepage}
+\begin{titlepage}
+\centering
+\vspace*{\fill}
+{\LARGE\bfseries Group Members\par}
+\vspace{1cm}
+{\Large
+Hamdaoui Yacine\\[0.4cm]
+Beldjehem Mehdi\\[0.4cm]
+Touil Soheib\\[0.4cm]
+Bennour Adham\par}
+\vspace{1.5cm}
+{\large\itshape The identifiers and contribution of each member are given on page~\pageref{sec:contrib}.\par}
+\vspace*{\fill}
+\end{titlepage}
+\pagenumbering{roman}
+
+
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\section{Introduction}
+The Knapsack Problem models the allocation of limited capacity among items
+with different weights and values. It appears in resource allocation,
+production planning, logistics, investment, and scheduling. Its mathematical
+simplicity hides a central algorithmic distinction: an item may either be
+selected indivisibly or divided into fractions. These variants have different
+optimal strategies and computational properties.
+
+This project implements and evaluates two formulations. For 0/1 Knapsack, it
+compares exhaustive enumeration using recursive DFS, iterative DFS, and BFS
+with dynamic programming using memoization (Top-Down, Recursive) and tabulation (Bottom-Up, Iterative). For Fractional
+Knapsack, it compares three greedy ordering rules (Strategies). The objectives are to
+describe the actual implementations, verify their returned values and
+selections against supplied evidence, and relate measured execution behavior
+to theoretical complexity.
+
+\section{Problem Definition}
+\subsection{0/1 Knapsack}
+An instance consists of \(n\) items, where item \(i\) has positive integer
+weight \(w_i\) and value \(v_i\), and a knapsack capacity \(W\). Let
+\(x_i\in\{0,1\}\) indicate whether item \(i\) is selected. The objective is
+\begin{equation}
+  \max \sum_{i=1}^{n} v_i x_i
+  \quad\text{subject to}\quad
+  \sum_{i=1}^{n} w_i x_i \le W,\qquad x_i\in\{0,1\}.
+  \label{eq:01}
+\end{equation}
+Each item can be used at most once. The decision version is NP-complete; the
+optimization problem is NP-hard. The dynamic programs studied here are
+pseudo-polynomial: their running time depends on the numeric capacity \(W\),
+not merely on the number of bits needed to encode it.
+
+\subsection{Fractional Knapsack}
+For the fractional variant, \(x_i\in[0,1]\) denotes the fraction of item
+\(i\) selected:
+\begin{equation}
+  \max \sum_{i=1}^{n} v_i x_i
+  \quad\text{subject to}\quad
+  \sum_{i=1}^{n} w_i x_i \le W,\qquad 0\le x_i\le1.
+  \label{eq:fractional}
+\end{equation}
+The distinction is consequential. In the 0/1 case, a locally attractive
+item may prevent a better combination; in the fractional case, the last item
+can be partially selected, and sorting by value density \(v_i/w_i\) is
+optimal. The implemented fractional solver returns both the objective value
+and item/fraction pairs.
+
+\section{Algorithm Design and Implementation}
+\subsection{Exhaustive search for 0/1 Knapsack}
+Every item creates a binary decision: exclude it or include it if its weight
+fits in the remaining capacity. A search node records the decisions made so
+far, current weight and value, and the next item index. The repository
+implements two depth-first traversals in Python and a breadth-first traversal
+in C++.
+
+Recursive DFS uses the language call stack and one shared selected-item path,
+which is extended and backtracked as branches are entered and exited. Iterative
+DFS stores states explicitly on a LIFO stack and represents a selected-item
+path as linked parent records. Its push order makes the exclusion child pop
+first, matching the recursive traversal order. BFS stores the same essential
+state in a FIFO queue and processes the decision tree level by level. In all
+three versions, overweight inclusion branches are omitted, but there is no
+upper-bound pruning or duplicate-state elimination.
+
+The BFS state also carries an unsigned 64-bit item mask ( prevents expensive
+item tracking ) so that it can return the selected items. The benchmark driver
+deliberately skips \(n>60\) ( prevents hopeless or invalid runs ); it also stops
+if its queue exceeds 5,000,000 states ( prevents running out of memory )
+or a five-second deadline is reached ( prevents the benchmark from appearing
+to hang ). Therefore its recorded maximum input size is constrained both by the
+exponential frontier and by this representation/driver policy.
+
+\subsection{Dynamic programming for 0/1 Knapsack}
+Let \(F(i,c)\) be the best value obtainable from the first \(i\) items under
+capacity \(c\). For positive weights,
+\begin{align}
+F(0,c)&=0,&F(i,0)&=0,\\
+F(i,c)&=
+\begin{cases}
+F(i-1,c), & w_i>c,\\
+\max\{F(i-1,c),\,v_i+F(i-1,c-w_i)\}, & w_i\le c.
+\end{cases}
+\label{eq:recurrence}
+\end{align}
+Top-Down DP implements this recurrence recursively and stores computed states
+in an \((n+1)\times(W+1)\) memo table initialized to \(-1\). Bottom-Up DP
+fills a two-dimensional table in increasing item order and capacity. Both
+implementations reconstruct a selected-item set by walking backward through
+the table or memoized recurrence. The state definition is shared, but the
+evaluation order differs: memoization evaluates states on demand, while
+tabulation visits every table cell.
+
+\subsection{Fractional greedy strategies}
+All three fractional strategies use a common routine: copy the items, sort
+the copy using a strategy-specific comparator, then scan in that order. A
+whole item is taken when it fits; otherwise the solver takes the remaining
+capacity as a fraction and ends the scan. The sort ties are deterministically
+broken by item index. The strategies are:
+\begin{enumerate}
+  \item \textbf{Highest profit first}: descending \(v_i\).
+  \item \textbf{Lowest weight first}: ascending \(w_i\).
+  \item \textbf{Highest profit-to-weight ratio first}: descending \(v_i/w_i\).
+\end{enumerate}
+The ratio comparator uses cross multiplication rather than division to avoid
+floating-point comparison error. For the fractional variant, a density
+ordering is optimal: if a solution takes a lower-density item while leaving
+capacity allocated to a higher-density item, shifting weight from the former
+to the latter cannot decrease value. Repeating this exchange yields the
+descending-density greedy solution.
+
+\section{Algorithm Design, Theoretical Complexity, and Implementation Details}
+This section gives implementation-matched pseudocode and worst-case bounds.
+For exhaustive search, \(n\) is the number of items. For dynamic programming,
+\(W\) is the integer capacity. Fractional bounds include sorting and the
+returned selection.
+
+\subsection{Recursive DFS}
+\begin{lstlisting}
+Procedure recursiveDFS(i, weight, value : Integer)
+Var
+    k : Integer;
+Begin
+    if i = n then
+        if value > best then
+            best <- value;
+            for k <- 0 to count - 1 do
+                bestItems[k] <- chosen[k];
+            endfor;
+            bestCount <- count;
+        endif;
+        return;
+    endif;
+    recursiveDFS(i + 1, weight, value);                // exclude
+    if weight + weights[i] <= W then           // include
+        chosen[count] <- i + 1;
+        count <- count + 1;
+        recursiveDFS(i + 1, weight + weights[i], value + values[i]);
+        count <- count - 1;                    // backtrack
+    endif;
+End
+\end{lstlisting}
+The implementation counts visited nodes and checks its deadline periodically.
+It explores at most \(2^{n+1}-1\) nodes, so worst-case time is
+\(O(2^n)\). The recursion depth and current path are \(O(n)\); storing a
+best selected set also uses at most \(O(n)\) space. Its actual running time
+may be lower when overweight inclusion branches are pruned, but this
+feasibility test does not change the exponential worst case.
+\subsection{Iterative DFS}
+\begin{lstlisting}
+Function IterativeDFS() : Integer
+Var
+    best : Integer; S : Stack; s : State; node : ^PathNode;
+Begin
+    best <- 0;
+    bestPath <- NIL;
+    InitStack(S);
+    Push(S, (0, 0, 0, NIL));                  // (i, weight, value, path)
+    while not StackEmpty(S) do
+        Pop(S, s);
+        if s.i = n then
+            if s.value > best then
+                best <- s.value;
+                bestPath <- s.path;
+            endif;
+        else
+            if s.weight + weights[s.i] <= W then    // include
+                new(node);
+                node^.item <- s.i + 1;
+                node^.parent <- s.path;
+                Push(S, (s.i + 1, s.weight + weights[s.i],
+                         s.value + values[s.i], node));
+            endif;
+            Push(S, (s.i + 1, s.weight, s.value, s.path));    // exclude
+        endif;
+    endwhile;
+    return best;End
+\end{lstlisting}
+The explicit LIFO stack simulates the same tree traversal as recursive DFS.
+Every state is processed at most once, giving the same \(O(2^n)\)
+worst-case time. The pending stack and linked path records are \(O(n)\) in
+the depth-first traversal; unlike BFS, the iterative version does not retain
+an entire level. Replacing function calls with tuple and linked-path
+allocations can change constant factors, but not the asymptotic complexity.
+
+\subsection{BFS}
+\begin{lstlisting}
+Function BFS() : Integer
+Var
+    best : Integer; Q : Queue; s, child : State;
+Begin
+    best <- 0;
+    InitQueue(Q);
+    Enqueue(Q, (0, W, 0, 0));                 // (i, cap, val, mask)
+    while not QueueEmpty(Q) do
+        Dequeue(Q, s);
+        if s.i = n then
+            if s.val > best then
+                best <- s.val;
+                bestMask <- s.mask;
+            endif;
+        else
+            child <- (s.i + 1, s.cap, s.val, s.mask);
+            Enqueue(Q, child);                // exclude
+            if weights[s.i] <= s.cap then      // include
+                child <- (s.i + 1, s.cap - weights[s.i],
+                         s.val + values[s.i], s.mask + 2^(s.i));
+                Enqueue(Q, child);
+            endif;
+        endif;
+    endwhile;
+    return best;
+End
+\end{lstlisting}
+BFS explores by decision depth, using the FIFO queue and a bit mask to record
+the chosen items. It visits the same worst-case number of states as DFS,
+\(O(2^n)\), but its maximum frontier can contain exponentially many
+states, giving \(O(2^n)\) worst-case auxiliary space. This large
+frontier explains why BFS can exhaust its queue limit at much smaller \(n\)
+than a depth-first traversal.
+
+\subsection{Top-Down DP with memoization}
+\begin{lstlisting}
+// memo starts filled with -1
+Function TopDown(i, c : Integer) : Integer
+Var
+    best : Integer;
+Begin
+    if i = 0 or c = 0 then
+        return 0;
+    endif;
+    if memo[i][c] != -1 then
+        return memo[i][c];
+    endif;
+    best <- TopDown(i - 1, c);
+    if weights[i] <= c then
+        best <- Max(best, values[i] + TopDown(i - 1, c - weights[i]));
+    endif;
+    memo[i][c] <- best; return best; End
+\end{lstlisting}
+The code allocates the full \((n+1)(W+1)\) integer memo table before solving;
+therefore its worst-case table space is \(\Theta(nW)\), even if some states
+are not reached. In the worst case all states are evaluated, for
+\(\Theta(nW)\) time, plus \(O(n)\) recursion depth. Memoization can save work
+when few states are reachable, but in this implementation it does not save
+the dense table allocation. Values are stored as C++ \texttt{int}, unlike the
+bottom-up table's \texttt{long long}.
+
+\subsection{Bottom-Up DP with tabulation}
+\begin{lstlisting}
+Function BottomUpDP() : Integer
+Var
+    i, j : Integer; DP : Array[0..n][0..W] of Integer;
+Begin
+    for i <- 0 to n do
+        for j <- 0 to W do
+            if i = 0 or j = 0 then
+                DP[i][j] <- 0;
+            else if weights[i] <= j then
+                DP[i][j] <- Max(DP[i-1][j], values[i] + DP[i-1][j - weights[i]]);
+            else
+                DP[i][j] <- DP[i-1][j];
+            endif;
+        endfor;
+    endfor;
+    return DP[n][W];
+End
+\end{lstlisting}
+The C++ implementation allocates a two-dimensional \texttt{long long} table and
+fills all \((n+1)(W+1)\) cells. Its worst-case time and space are both
+\(\Theta(nW)\). Tabulation avoids recursion and has predictable sequential
+access, but this implementation stores the entire table for reconstruction
+rather than using a one-dimensional value-only optimization. The descending
+capacity iteration required by a one-dimensional 0/1 optimization is not
+used here.
+
+\subsection{Fractional greedy strategies}
+\begin{lstlisting}
+type
+    Item = record
+        index, weight, profit : Integer;
+    end;
+
+    TakenItem = record
+        index    : Integer;
+        fraction : Real;
+    end;
+\end{lstlisting}
+
+\begin{lstlisting}
+Function ByProfit(a, b : Item) : Boolean
+Begin
+    if a.profit != b.profit then
+        return a.profit > b.profit;
+    endif;
+    return a.index < b.index;
+End
+
+Function ByWeight(a, b : Item) : Boolean
+Begin
+    if a.weight != b.weight then
+        return a.weight < b.weight;
+    endif;
+    return a.index < b.index;
+End
+
+Function ByRatio(a, b : Item) : Boolean
+Var
+    left, right : Integer;
+Begin
+    left <- a.profit * b.weight;
+    right <- b.profit * a.weight;
+    if left != right then
+        return left > right;
+    endif;
+    return a.index < b.index;
+End
+
+Function Greedy(rule : Function) : Real
+Var
+    k, remaining : Integer; fraction, total : Real; sorted : Array[0..n-1] of Item;
+Begin
+    for k <- 0 to n - 1 do
+        sorted[k] <- items[k];
+    endfor;
+    Sort(sorted, n, rule);
+    count <- 0;
+    total <- 0;
+    remaining <- W;
+    k <- 0;
+    while k < n and remaining > 0 do
+        if sorted[k].weight <= remaining then
+            fraction <- 1.0;
+            remaining <- remaining - sorted[k].weight;
+        else
+            fraction <- remaining / sorted[k].weight;
+            remaining <- 0;
+        endif;
+        total <- total + sorted[k].profit * fraction;
+        taken[count].index <- sorted[k].index;
+        taken[count].fraction <- fraction;
+        count <- count + 1;
+        k <- k + 1;
+    endwhile;
+    return total;
+End
+\end{lstlisting}
+The displayed pseudocode covers each implemented variant by changing only
+the comparator. Sorting costs \(O(n\log n)\); the scan costs \(O(n)\).
+Since each call copies and sorts the input and returns selected pairs, the
+total time is \(O(n\log n)\) and auxiliary/output space is \(O(n)\). The
+highest-profit and lowest-weight comparators do not have an optimality
+guarantee; the ratio comparator does for the fractional formulation.
+
+\begin{table}[H]
+\centering
+\label{tab:complexity}
+\begin{tabular}{llp{7.2cm}}
+\toprule
+Algorithm & Time & Auxiliary space (excluding input)\\
+\midrule
+Recursive DFS & \(O(2^n)\) & \(O(n)\), recursion and selected path\\
+Iterative DFS & \(O(2^n)\) & \(O(n)\), explicit stack and linked paths\\
+BFS & \(O(2^n)\) & \(O(2^n)\), queue frontier and states\\
+Top-Down DP & \(\Theta(nW)\) & \(\Theta(nW)\) table plus \(O(n)\) call stack\\
+Bottom-Up DP & \(\Theta(nW)\) & \(\Theta(nW)\) table\\
+Highest profit first & \(O(n\log n)\) & \(O(n)\), copied items and output\\
+Lowest weight first & \(O(n\log n)\) & \(O(n)\), copied items and output\\
+Highest ratio first & \(O(n\log n)\) & \(O(n)\), copied items and output\\
+\bottomrule
+\end{tabular}
+\caption{Worst-case complexity of the implemented algorithms.}
+\end{table}
+
+\section{Experimental Setup}
+\subsection{Benchmark data}
+The supplied data contain 15,000 instances: 1,000 at each of 15 item counts,
+from \(n=10\) to \(n=10{,}000\). Each size has 100 instances in each of ten
+families: uncorrelated, weakly correlated, strongly correlated, subset sum,
+inverse strongly correlated, almost equal weights, multiple optima, greedy
+trap, small capacity, and large capacity. Capacities range from 21 to
+5,854,700 across the repository. \textbf{Table 2} gives the observed
+minimum, median, maximum, and small/large-capacity family medians at each
+size. Thus, equal \(n\) does not imply equal DP work: capacity varies by
+family and instance.
+
+\begin{table}[H]
+\centering
+\label{tab:datasets}
+\small
+\begin{tabular}{rrrrrrr}
+\toprule
+\(n\) & Instances & Min \(W\) & Median \(W\) & Max \(W\) & Small-cap. median & Large-cap. median\\
+\midrule
+\DatasetTableRows
+\bottomrule
+\end{tabular}
+\caption{Benchmark size and observed capacity summaries from the instance CSVs.}
+\end{table}
+
+\subsection{Metrics and correctness checks}
+We measured the execution time of each algorithm using the recorded results.
+We also took into account cases where an algorithm timed out, exceeded the memory
+limit, or could not complete an instance. For DFS, we recorded the number of visited
+nodes and checked the feasibility of the solutions. We also compared its results
+with bottom-up DP when possible.To make sure the results were correct, we checked
+the selected items against the original datasets. We verified that the total weight
+did not exceed the capacity and that the calculated value matched the reported value.
+We also compared the results of top-down and bottom-up DP on instances solved by both
+versions. For the fractional algorithm, we checked the selected fractions, their
+total value, and the capacity constraint. The checks confirmed that the solutions
+produced by BFS, DP, and DFS were feasible and that their values matched the
+reported results. The two DP implementations also produced the same values on all
+instances they both solved. The fractional solutions passed the same checks,
+allowing for small rounding differences.
+
+\section{Experimental Results and Comparative Analysis}
+\subsection{0/1 exhaustive search results}
+\textbf{Table 3} gives the average DFS time among successful
+instances, the number solved out of the DFS sample, and BFS time and
+completion counts. DFS times are in seconds; BFS time is in microseconds.
+For DFS, successful-only means must be interpreted with the completion count:
+timeouts are excluded and can make a difficult size appear deceptively fast.
+
+\begin{table}[H]
+\centering
+\label{tab:exhaustive}
+\scriptsize
+\begin{tabular}{rrrrrrrl}
+\toprule
+\(n\) & Rec. DFS (s) & Rec. solved & Iter. DFS (s) & Iter. solved &
+BFS (\(\mu\)s) & BFS solved & BFS status\\
+\midrule
+\ExhaustiveTableRows
+\bottomrule
+\end{tabular}
+\caption{Recorded exhaustive-search results. A dash means no successful timing was recorded.}
+\end{table}
+
+\textbf{Figure 1} compares the three methods on the same five instances at n = 10 and n = 20,
+the only sizes where BFS finished. All three give the same optimal values. Recursive and iterative
+DFS also visit exactly the same number of nodes, but the iterative version was faster in 28 of 30
+runs at n = 10 and in all 30 at n = 20. This comes from implementation overhead, not from a difference
+in complexity.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{exhaustive_common.png}
+\caption{Exhaustive search times on the five common instances at \(n=10\) and \(n=20\). Axes are logarithmic.}
+\label{fig:exhaustive}
+\end{figure}
+All three return the same optimal values on the common completed instances.
+Their theoretical time bounds are identical, but recursion has call/return
+overhead while iterative DFS explicitly creates and moves state tuples and
+linked-path nodes. The DFS implementations visited exactly the same number
+of nodes on every paired successful instance. Iterative DFS was faster in
+28 of 30 pairs at \(n=10\) and all 30 at \(n=20\); this is an observation for
+the saved Python runs, not an asymptotic difference. At very small \(n\),
+timer granularity and interpreter overhead also affect observed ratios.
+
+DFS and BFS differ mainly in space, not in number of decision-tree states:
+depth-first traversal stores a linear-depth path/frontier, whereas BFS may
+retain a whole level and uses exponential worst-case space. The BFS
+implementation reached its queue guard for all five tested instances at
+\(n=30\) and \(n=50\), and its driver skipped larger \(n\) because the
+selection mask is restricted. DFS completed every sampled case at \(n=10\)
+and \(n=20\), but at \(n=30\) only 6/30, at \(n=50\) 4/30, and at each
+reported size \(n=75\) through \(n=1{,}000\) only 3/30. The later successful
+cases are a small, selected subset; the evidence therefore places the
+practical exhaustive-search limit near \(n=20\) for full sampled coverage
+under these settings, not a universal item-count threshold.
+
+\subsection{Dynamic programming results}
+\textbf{Table 4} reports the raw average execution times and successful
+instances. Top-Down completes all five records through \(n=650\); Bottom-Up
+completes all five through \(n=400\). The entries from \(n=1{,}000\) upward
+are memory-limit outcomes, not timings.
+
+\begin{table}[H]
+\centering
+\caption{Top-Down and Bottom-Up dynamic-programming results (microseconds).}
+\label{tab:dp}
+\begin{tabular}{rrrrr}
+\toprule
+\(n\) & Top-Down average & Top-Down solved & Bottom-Up average & Bottom-Up solved\\
+\midrule
+\DPTableRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Figure 2} shows the measured means. Bottom-Up is faster at every
+size where both methods completed. The advantage is consistent in this
+dataset, but should not be generalized independently of implementation,
+allocation, hardware, and the capacity distribution. Top-Down pays for
+recursive calls and memo lookups; Bottom-Up has nested sequential loops and
+does not recurse. Conversely, memoization can avoid evaluating unreachable
+states, while this implementation still allocates a dense table.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{dynamic_programming.png}
+\caption{Average recorded runtime for Top-Down and Bottom-Up DP. The Top-Down point at \(n=650\) has no Bottom-Up counterpart because that run was memory-limited.}
+\label{fig:dp}
+\end{figure}
+
+Both implementations returned equal values and valid selections wherever
+both finished. Their capacity dependence follows the \(\Theta(nW)\) state
+space/time bound: a larger capacity increases table width even when item
+count is unchanged. The DP driver applies a 500,000,000-byte estimated table
+guard; Bottom-Up uses eight-byte \texttt{long long} cells and reaches this limit
+earlier than Top-Down's four-byte \texttt{int} table. This is a guard estimate, not
+measured peak memory. At \(n=650\), Top-Down finished while Bottom-Up was
+rejected; both were rejected for \(n\ge1{,}000\). Dynamic programming solves
+larger item counts than exhaustive search here because its state recurrence
+merges overlapping subproblems, but it is not efficient for arbitrarily
+large \(W\): its pseudo-polynomial table can become infeasible.
+
+\subsection{Exhaustive search versus dynamic programming}
+\textbf{Figure 3} puts successful time records on a common scale.
+For DFS, the plotted mean includes only successful cases from its
+30-instance, ten-family sample; DP and BFS use five selected instances per
+size. These are different cohorts except at the smallest sizes. Missing
+points mean no successful time, and must not be interpreted as zero runtime.
+The timeouts and memory limits in \textbf{Tables 3} and
+\textbf{4} are essential context for the curves.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.91\textwidth]{exhaustive_vs_dp.png}
+\caption{Observed successful-case average times for exhaustive search and DP; input cohorts differ as described in the text. Axes are logarithmic.}
+\label{fig:comparison}
+\end{figure}
+The theoretical contrast is \(\Theta(2^n)\) for exhaustive traversal versus
+\(\Theta(nW)\) for these DP tables. The measured data agree qualitatively:
+exhaustive methods lose full coverage at small \(n\), while DP handles all
+sampled cases through \(n=400\). The experiment cannot establish a precise
+algorithm crossover for identical instances at large \(n\), because the
+sampled cohorts differ and the DFS means exclude timeouts. For full coverage,
+the largest sizes directly supported are \(n=20\) for all three exhaustive
+algorithms, \(n=400\) for both DP implementations, and \(n=650\) for
+Top-Down alone. The maximum DFS input size with any recorded success is
+\(n=1{,}000\), but only three of thirty sampled cases completed at that size.
+
+Memory evidence is incomplete. DFS \texttt{tracemalloc} values exist only for the
+first instances at \(n=10\) and \(n=20\) and measure Python heap rather than
+call-stack memory: recursive DFS records 1.10 KiB and 1.07 KiB, while
+iterative DFS records 0.55 KiB and 0.59 KiB at \(n=10\) and \(n=20\),
+respectively. These are isolated samples, not averages. No comparable BFS,
+C++ DP, or fractional process memory measurements were stored. The
+theoretical space comparison is therefore supported by implementation
+structure and complexity analysis, not a measured cross-algorithm memory
+table.
+
+\subsection{Fractional Knapsack results}
+All 1,000 instances per input size completed under each strategy. \textbf{Table
+5} summarizes the raw average per-instance runtime, and
+\textbf{Table 6} gives the average total value over those 1,000
+instances. Timings are microseconds. The separate summary CSV file checked into
+the repository does not reproduce from the raw results; these tables and
+figures are regenerated directly from the raw result files.
+
+\begin{table}[H]
+\centering
+\caption{Fractional strategy average per-instance execution time (\(\mu\)s), averaged over 1,000 instances per size.}
+\label{tab:fractional-time}
+\small
+\begin{tabular}{rrrr}
+\toprule
+\(n\) & Highest profit & Lowest weight & Highest ratio\\
+\midrule
+\FractionalTimeRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Average fractional-knapsack objective value over 1,000 instances per size.}
+\label{tab:fractional-value}
+\small
+\begin{tabular}{rrrr}
+\toprule
+\(n\) & Highest profit & Lowest weight & Highest ratio\\
+\midrule
+\FractionalValueRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Figure 5} shows that all three measured runtimes grow
+with input size. The rise is consistent with sorting, \(O(n\log n)\), rather
+than exhaustive subset exploration. Ratio sorting is slightly slower than
+profit/weight sorting in most rows, plausibly because its comparator performs
+two cross-products; this small difference is implementation-specific, and
+the environment has not been recorded well enough for broader performance
+claims. The raw per-size means are close enough that they do not establish a
+large runtime gap.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{fractional_times.png}
+\caption{Fractional greedy-strategy average execution times from the raw results. Both axes are logarithmic.}
+\label{fig:fractional-time}
+\end{figure}
+
+\textbf{Figure 5} shows the quality difference. The
+ratio strategy has the highest aggregate average at every listed size and,
+across the 15,000 instances, is never below either heuristic; it is strictly
+above both in 6,936 instances and ties at least one heuristic in the rest.
+For example, at \(n=10\), the average values are approximately 2,822 for ratio,
+2,649 for profit-first, and 2,574 for weight-first. These data agree with
+the exchange argument for density ordering. The other two methods do not
+guarantee optimality because neither ranking accounts for value per unit
+weight.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{fractional_values.png}
+\caption{Fractional strategy average objective values across the 1,000 instances at each size. Both axes are logarithmic.}
+\label{fig:fractional-value-plot}
+\end{figure}
+
+\subsection{Comparative discussion: required evaluation questions}
+\subsubsection{Exhaustive search}
+\textbf{Do the three algorithms always return the same optimal value?}
+For completed cases, the algorithms enumerate the same feasible subset
+space, and saved results agree on the five common instances at \(n=10\) and
+\(n=20\). The checked BFS selections are feasible and their values match DP.
+They do not complete the same set of cases at larger sizes, so the data do
+not support claiming agreement for every benchmark instance.
+
+\textbf{Do recursive and iterative DFS have different theoretical
+complexities, and why can their measured times differ?} No. Both process at
+most \(2^{n+1}-1\) tree states and use \(O(n)\) auxiliary space. Function-call
+overhead, explicit tuple/path allocation, interpreter behavior, and
+measurement noise explain possible timing differences; the paired runs
+visited the same node counts.
+
+\textbf{How do DFS and BFS differ in memory?} DFS retains a path and
+depth-proportional stack, \(O(n)\); BFS retains a frontier that can grow as
+\(\Theta(2^n)\). In this implementation, the BFS queue guard was reached at
+\(n=30\) and \(n=50\), while no process-memory measurement was recorded.
+
+\textbf{How does item count affect execution time?} Worst-case exhaustive
+search doubles the number of leaves for each additional item. The DFS data
+show full sample completion through \(n=20\) and many 10-second timeouts
+from \(n=30\). Capacity feasibility and instance family influence the
+observed node count, so item count is not the only determinant on individual
+instances.
+
+\textbf{At what size do exhaustive approaches become impractical?} In the
+recorded 10-second DFS experiment, full sampled coverage ends after \(n=20\);
+at \(n=30\), 24/30 instances time out. BFS completes its five-instance
+sample at \(n=20\), then hits the queue-size limit at \(n=30\). This is an
+empirical threshold for the recorded setup, not a machine-independent
+cutoff.
+
+\subsubsection{Dynamic programming}
+\textbf{Do both implementations return the same optimal value?} Yes, on all
+instances where both have saved successful results; their selected sets
+also passed feasibility and reported-value checks.
+
+\textbf{What are the advantages and limitations of memoization and
+tabulation?} Memoization evaluates states reached by recursion and can avoid
+unneeded recurrence work, but adds recursive-call overhead. Tabulation
+avoids recursion and has regular iteration and memory access, but fills every
+cell. Both repository versions allocate dense \(n\times W\)-scale tables,
+so memoization does not avoid dense allocation here.
+
+\textbf{Is one consistently faster?} Bottom-Up is faster for every size with
+both measurements, from \(n=10\) through \(n=400\). At \(n=650\), only
+Top-Down has a time; it is not a valid head-to-head comparison. This result
+describes the saved runs rather than a universal implementation ranking.
+
+\textbf{How does capacity affect runtime and memory?} Table dimensions grow
+with \(W\), so time and table storage are \(\Theta(nW)\). Dataset capacity
+medians rise from 2,316.5 at \(n=10\) to 2,333,858.5 at \(n=10{,}000\),
+with small/large-capacity families intentionally differing. Actual memory
+was not measured; the 500 MB checks are allocation estimates.
+
+\textbf{Why does DP solve larger item counts than exhaustive search?} The
+recurrence reuses overlapping subproblems, computing at most \(O(nW)\)
+states instead of enumerating \(2^n\) subsets. The dataset's moderate
+capacities permit all five sampled cases through \(n=400\), despite DFS
+timeouts beginning at \(n=30\).
+
+\textbf{Is DP always efficient at very large capacity?} No. Its
+pseudo-polynomial dependence is linear in numeric \(W\) per item. The
+recorded driver rejects Bottom-Up at \(n=650\), and both variants at
+\(n\ge1{,}000\), under its estimated-memory limit. Larger capacities can
+make the table infeasible even where \(n\) is moderate.
+
+\subsubsection{Exhaustive search versus DP}
+\textbf{What are the theoretical and empirical time/space differences?}
+Exhaustive search requires \(\Theta(2^n)\) time; DFS uses \(O(n)\) space and
+BFS \(\Theta(2^n)\) worst-case space. Both DP versions use
+\(\Theta(nW)\) time and space in this full-table implementation. Recorded
+timings support the expected scalability difference, but memory comparisons
+are theoretical because comparable memory readings are absent.
+
+\textbf{What maximum sizes and correctness are supported?} All exhaustive
+algorithms completed their samples through \(n=20\); both DP implementations
+completed through \(n=400\), and Top-Down completed at \(n=650\). DP
+selections were feasible and agreed in value where both versions finished;
+DFS/BFS successful results were also feasible and reference-consistent as
+available. Timed-out or memory-limited cases have no solution result to
+compare.
+
+\textbf{How should theory and practice be reconciled?} The exponential versus
+pseudo-polynomial bounds explain the broad feasibility gap, but practical
+times also depend on capacity, instance family, language/runtime, memory
+guards, and sample selection. In particular, successful-only DFS averages
+are censored and cannot be compared as if all sampled instances finished.
+
+\subsubsection{Fractional Knapsack}
+\textbf{Do the strategies always produce the same solution?} No. Their
+mean values differ at each shown size; at \(n=10\), for example, the
+three means differ by more than 240 value units. They can coincide on
+individual instances, but no universal equality is expected.
+
+\textbf{Which strategy obtains the highest total value?} Highest
+value-to-weight ratio is never below either heuristic in the saved 15,000
+instance outcomes and is strictly better than both in 6,936 cases. It is the
+optimal strategy for the fractional formulation.
+
+\textbf{Do highest-value-first or lightest-first guarantee an optimum?} No.
+They rank by only one attribute and can consume capacity with a less
+profitable use of weight. The measured average values are lower than
+ratio-first at every tested size; this is consistent with, but does not
+replace, the theoretical counterargument to optimality.
+
+\textbf{Why does ratio ordering guarantee the fractional optimum?} For any
+lower-density weight selected while a higher-density item is not full,
+moving a small amount of weight to the higher-density item preserves total
+weight and increases value. Repeating this exchange yields a prefix of items
+in descending density order and at most one fractional item.
+
+\textbf{Do all three strategies have the same theoretical time complexity?}
+Yes. Each comparator induces a sort followed by a linear scan; all are
+\(O(n\log n)\) time and \(O(n)\) additional space. The operation count and
+constant factors can differ.
+
+\textbf{Is there a significant empirical runtime difference?} No large
+difference is established by the available data. At \(n=10{,}000\), the
+per-size means are approximately 1,827, 1,922, and 1,953 microseconds for
+profit, weight, and ratio order respectively. All remain in the same
+millisecond-scale range; unrecorded hardware/compiler conditions limit
+stronger significance claims.
+
+\subsection{Limitations and interpretation}
+The main evidence limitations are: no logged experimental hardware or
+complete toolchain configuration; no process-memory measurements except
+limited DFS heap samples; no independent reference-solution files; different
+instance cohorts for DFS and the C++ BFS/DP benchmarks; and censored
+successful-only DFS timing averages. The existing fractional timing
+summary CSV disagrees with aggregation of raw result files, and several
+checked-in DFS figure files are empty. This report therefore derives its
+figures and summary tables from the raw CSVs and does not rely on those
+inconsistent or empty artifacts.
+
+\section{Conclusion}
+At first, the Knapsack Problem looks simple: there is a bag, some items, and a choice of what to put inside. Coding eight ways to make that choice showed that the method matters a lot.
+Exhaustive search is the "try everything" approach. It works well for small inputs, but every new item can double the work, so it soon stops being practical. BFS has the extra problem of filling its queue very quickly.
+Dynamic programming is smarter because it remembers what it has already solved. This allows it to handle many more items, but the price is memory: when the capacity gets very large, so does the table.
+In the fractional version, being greedy actually pays off, as long as it is the right kind of greed. Taking the most valuable or the lightest item first sounds reasonable, but only the value-to-weight ratio guarantees the best result.
+The main lesson from this project is that no algorithm wins everywhere. The right choice depends on the type of problem, the size of the input and the available memory. A good solution is not only one that gives the correct answer, but one that gives it before the time or memory runs out.
+
+\paragraph{Source code.}
+The source code and implementations of the algorithms are available in the project's GitHub repository:
+\url{https://github.com/0xAdham777/Algo_Project}
+
+\section{Group Contributions}
+\label{sec:contrib}
+\begin{table}[H]
+\centering
+\caption{Group contribution record (to be completed by the project group).}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.28\textwidth}>{\raggedright\arraybackslash}X}
+\toprule
+Group member & Contribution(s), verified by the group\\
+\midrule
+\textit{[Hamdaoui Yacine: 232331717815]} & \textit{Fractional Knapsack: Implemented three greedy strategies: highest value first, lowest weight first and highest value-to-weight ratio first. Each one returns the selected items and their fractions. Analyzed the complexity and tested all three strategies.}\\
+\midrule
+\textit{[Beldjehem Mehdi: 242431462111]} & \textit{Bottom-Up Dynamic Programming: Implemented iterative Bottom-Up dynamic programming with tabulation. Defined the states, recurrence relation and base cases, built the DP table, reconstructed the selected items, analyzed the complexity and tested the implementation.}\\
+\midrule
+\textit{[Touil Soheib: 232331572616]} & \textit{BFS and Top-Down Dynamic Programming: Implemented iterative BFS and recursive Top-Down dynamic programming with memoization. Explained the queue and memoization approaches, analyzed their time and space complexity, and tested both implementations.}\\
+\midrule
+\textit{[Bennour Mohamed Adham: 242431462608]} & \textit{Exhaustive Search (DFS): Implemented the recursive and iterative versions of DFS for the 0/1 Knapsack problem. Explained how the decision tree is explored, analyzed the time and space complexity, and tested both versions on the benchmark datasets.}\\
+\midrule
+\multicolumn{2}{l}{\textit{Each member wrote a short report on their own part, and Yacine organized and combined them into this final report}}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+
+\end{document}
